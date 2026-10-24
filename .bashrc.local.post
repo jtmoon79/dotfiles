@@ -99,6 +99,17 @@
 # mount point '/' is very likely not a remote filesystem
 bash_prompt_git_info_mountpoint_array_add "/"
 
+# attempt to add paths that commonly exist
+bash_paths_add \
+    ~/bin \
+    ~/.local/bin \
+    ~/.cargo/bin \
+    ~/.wasmtime/bin \
+    ~/go/bin/ \
+    /usr/local/go/bin \
+    /opt/bin \
+    /opt/sbin
+
 # XXX: do not eval `zoxide init bash` here. zoxide
 #      forcefully prepends `__zoxide_hook` into the `PROMPT_COMMAND`
 #      which then overwrites the last error code `$?`. Then the custom
@@ -143,15 +154,6 @@ if which hstr >/dev/null 2>&1 && [[ -z "${__BASH_HSTR_LOADED-}" ]]; then
     export HSTR_TIOCSTI=n
     __BASH_HSTR_LOADED=1
 fi
-
-# attempt to add paths that commonly exist
-bash_paths_add \
-    ~/.cargo/bin \
-    ~/bin \
-    ~/.local/bin \
-    ~/.wasmtime/bin \
-    ~/go/bin/ \
-    /usr/local/go/bin \
 
 # ls colors; make dirs brighter
 export LS_COLORS="${LS_COLORS-}:di=93"
