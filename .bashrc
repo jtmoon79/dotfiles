@@ -3730,6 +3730,21 @@ function bash_update_dots () {
     __bash_update_dotscreenrc "${@}"
 }
 
+# `eval` with informative user message
+#
+# pass the command to execute, not the completions, i.e.
+# do
+#    bash_eval broot --print-shell-function bash
+# do not
+#    bash_eval "$(broot --print-shell-function bash)"
+function bash_eval () {
+    if [[ $# -eq 0 ]]; then
+        return 1
+    fi
+    echo "${PS4-}eval ${*}" >&2
+    eval "$("$@")"
+}
+
 # TODO: add call to remote `install.sh` script, or perform `install.sh` here
 
 # =========================

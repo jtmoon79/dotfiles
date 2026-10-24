@@ -105,7 +105,7 @@ bash_prompt_git_info_mountpoint_array_add "/"
 #      `PROMPT_COMMAND` defined in `.bashrc` then never sees the actual last
 #      error code.
 #if which zoxide >/dev/null 2>&1 && [[ -z "${__BASH_ZOXIDE_LOADED-}" ]]; then
-#    eval "$(zoxide init bash)"
+#    bash_eval zoxide init bash
 #    __BASH_ZOXIDE_LOADED=1
 #fi
 
@@ -162,3 +162,10 @@ if which vivid &>/dev/null; then
     fi
     unset __LS_COLORS_PRE
 fi
+
+if which broot &>/dev/null; then
+    bash_eval broot --print-shell-function bash
+    broot --set-install-state installed
+fi
+
+export GPG_TTY=$(tty)
