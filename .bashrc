@@ -3589,7 +3589,8 @@ function bash_prompt_table_variable_add_Internet_IPv4_Name () {
         return 1
     fi
 
-    if ! bash_prompt_table_variable_add_Internet; then
+    bash_prompt_table_variable_add_Internet || true
+    if [[ "${IPv4_Internet-}" = '' ]]; then
         return 1
     fi
     bash_prompt_table_variable_add_IPv4_Name "${IPv4_Internet-}" 'IPv4_Internet_Name'
