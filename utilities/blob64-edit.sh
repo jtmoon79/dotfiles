@@ -42,13 +42,27 @@ non-interactive decryption:
 fi
 
 if [[ ! "${EDITOR+x}" ]]; then
-    echo "ERROR \$EDITOR is not set" >&2
-    exit 1
+    if command -v nano &>/dev/null; then
+        export EDITOR=nano
+    else
+        echo "ERROR \$EDITOR is not set and nano is not available" >&2
+        exit 1
+    fi
 fi
+readonly EDITOR
+
+for prog in mktemp shred; do
+    if ! command -v "${prog}" &>/dev/null; then
+        echo "ERROR required program '${prog}' is not available" >&2
+        exit 1
+    fi
+done
 
 TMPFILE1=$(mktemp -q)
 TMPFILE2=$(mktemp -q)
 TMPFILE3=$(mktemp -q)
+readonly TMPFILE1 TMPFILE2 TMPFILE3
+
 function exit_ () {
     # throwaway remaining STDIN
     read -t0 -s _ || true
@@ -60,9 +74,11 @@ function exit_ () {
 trap exit_ EXIT
 
 BLOB=${1}
-
 RESTORE=$(dirname -- "${0}")/blob64-restore.sh
 STORE=$(dirname -- "${0}")/blob64-store.sh
+readonly BLOB
+readonly RESTORE
+readonly STORE
 input=
 
 if [[ "${BLOB64_DEBUG+x}" ]]; then
@@ -84,23 +100,22 @@ if [[ ${#} -le 1 ]]; then
 fi
 
 if [[ -z "${input-}" ]]; then
-    (
-        set -x
-        "${RESTORE}" "${@}" > "${TMPFILE1}"
-    )
+    echo "${PS4-}${RESTORE} ${*} > ${TMPFILE1}" >&2
+    "${RESTORE}" "${@}" > "${TMPFILE1}"
 else
     (
         set +x
         echo -n "${input}"
     ) | (
-        set -x
+        set -euo pipefail
+        echo "${PS4-}${RESTORE} ${*} > ${TMPFILE1}" >&2
         "${RESTORE}" "${@}" > "${TMPFILE1}"
     )
     while read -s _IGNORE_DATA; do true; done
     unset _IGNORE_DATA
 fi
 
-echo "${PS4}${EDITOR} ${TMPFILE1}" >&2
+echo "${PS4-}${EDITOR} ${TMPFILE1}" >&2
 "${EDITOR}" "${TMPFILE1}"
 
 if [[ ! -r "${TMPFILE1}" ]]; then
@@ -109,19 +124,15 @@ if [[ ! -r "${TMPFILE1}" ]]; then
 fi
 
 if [[ ${#} -gt 1 ]]; then
-    (
-        set -x
-        "${STORE}" "${TMPFILE2}" "${2}" < "${TMPFILE1}"
-    )
+    echo "${PS4-}${STORE} ${TMPFILE2} ${2} < ${TMPFILE1}" >&2
+    "${STORE}" "${TMPFILE2}" "${2}" < "${TMPFILE1}"
 else
     # user passed password via STDIN, temporarily store it in a file
     # this way the user doesn't have to type it the gpg dialog
     # XXX: how to obscure this from list of process command lines?
     echo -n "${input}" > "${TMPFILE3}"
-    (
-        set -x
-        cat "${TMPFILE1}" | "${STORE}" "${TMPFILE2}" "${TMPFILE3}"
-    )
+    echo "${PS4-}cat ${TMPFILE1} | ${STORE} ${TMPFILE2} ${TMPFILE3}" >&2
+    cat "${TMPFILE1}" | "${STORE}" "${TMPFILE2}" "${TMPFILE3}"
 fi
 
-mv "${TMPFILE2}" "${BLOB}"
+mv -v "${TMPFILE2}" "${BLOB}"

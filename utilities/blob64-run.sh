@@ -30,6 +30,7 @@ fi
 
 input=${1}
 restore_script=$(dirname -- "${0}")/blob64-restore.sh
+shift
 
 if [[ ! -f "${restore_script}" ]]; then
     echo "ERROR partner script not found '${restore_script}'" >&2
@@ -39,8 +40,5 @@ elif [[ ! -x "${restore_script}" ]]; then
     exit 1
 fi
 
-if [[ ${#} -ge 2 ]]; then
-    "${restore_script}" "${input}" "${2}" | bash --norc --noprofile
-else
-    "${restore_script}" "${input}" | bash --norc --noprofile
-fi
+set -x
+"${restore_script}" "${input}" "${@}" | bash --norc --noprofile

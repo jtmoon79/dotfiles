@@ -38,10 +38,18 @@ Later, the file my-encrypted-script.blob64 can be run in a bash shell using
     exit 1
 fi
 
+for prog in base64 gpg mktemp shred; do
+    if ! command -v "${prog}" &>/dev/null; then
+        echo "ERROR required program '${prog}' is not available" >&2
+        exit 1
+    fi
+done
+
 output=${1}
 
 # use temporary file in case user cancels operation, the file is not modified
 TMPFILE=$(mktemp -q)
+readonly TMPFILE
 function exit_ () {
     if which shred &>/dev/null; then
         shred -z -- "${TMPFILE}"
@@ -66,7 +74,8 @@ if [[ ${#} -gt 1 ]]; then
     gpg_extra_args[2]=${2}
 fi
 
+echo "${PS4-}gpg ${gpg_extra_args[@]} --yes --no-symkey-cache --symmetric - | base64 > ${TMPFILE}" >&2
 gpg "${gpg_extra_args[@]}" --yes --no-symkey-cache --symmetric - \
     | base64 > "${TMPFILE}"
 
-mv -- "${TMPFILE}" "${output}"
+mv -v "${TMPFILE}" "${output}"

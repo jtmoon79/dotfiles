@@ -38,6 +38,14 @@ if [[ "${BLOB64_DEBUG+x}" ]]; then
     set -x
 fi
 
+
+for prog in base64 gpg mktemp shred; do
+    if ! command -v "${prog}" &>/dev/null; then
+        echo "ERROR required program '${prog}' is not available" >&2
+        exit 1
+    fi
+done
+
 # check validatity of optional passphrase argument before writing to the TMPFILE
 if [[ ${#} -gt 1 ]]; then
     if [[ ! -e "${2}" ]]; then
@@ -50,6 +58,7 @@ if [[ ${#} -gt 1 ]]; then
 fi
 
 TMPFILE=$(mktemp -q)
+readonly TMPFILE
 function exit_ () {
     if which shred &>/dev/null; then
         shred -z -- "${TMPFILE}"
@@ -58,13 +67,18 @@ function exit_ () {
 }
 trap exit_ EXIT
 
+echo "${PS4-}base64 -d ${input} > ${TMPFILE}" >&2
 base64 -d "${input}" > "${TMPFILE}"
 
 if [[ ${#} -gt 1 ]]; then
+    set -x
     gpg -o - --batch --passphrase-file "${2}" --decrypt "${TMPFILE}"
 else
     # XXX: `read` returns 1 even if something was read
     read -p "Enter the passphrase " -s PASSPHRASE || true
-    { echo -n "${PASSPHRASE}"; unset PASSPHRASE; } \
-    | gpg -o - --batch --passphrase-fd 0 --decrypt "${TMPFILE}"
+    {
+        echo -n "${PASSPHRASE}"
+        unset PASSPHRASE
+        echo "${PS4-}gpg -o - --batch --passphrase-fd 0 --decrypt ${TMPFILE}" >&2
+    } | gpg -o - --batch --passphrase-fd 0 --decrypt "${TMPFILE}"
 fi
