@@ -3533,7 +3533,7 @@ function bash_prompt_table_variable_add_Internet () {
     # user must define $bash_prompt_do_Internet_lookup=true to enable this
     # function. This can be a time-consuming function where many things can go
     # wrong, so `bash_prompt_do_Internet_lookup` allows an easy "off" switch.
-    if [[ "${bash_prompt_do_Internet_lookup+x}" != "true" ]]; then
+    if [[ "${bash_prompt_do_Internet_lookup-}" != "true" ]]; then
         return 0
     fi
     echo "${PS4-}bash_prompt_table_variable_add_Internet" >&2
@@ -3559,7 +3559,7 @@ function bash_prompt_table_variable_add_IPv4_Name () {
     fi
 
     # user must define $bash_prompt_do_add_IPv4_Name=true to enable this
-    if [[ "${bash_prompt_do_add_IPv4_Name+x}" != "true" ]]; then
+    if [[ "${bash_prompt_do_add_IPv4_Name-}" != "true" ]]; then
         return 0
     fi
 

@@ -110,6 +110,8 @@ bash_paths_add \
     /opt/bin \
     /opt/sbin
 
+bash_path_prepend /opt/homebrew/bin
+
 # XXX: do not eval `zoxide init bash` here. zoxide
 #      forcefully prepends `__zoxide_hook` into the `PROMPT_COMMAND`
 #      which then overwrites the last error code `$?`. Then the custom
@@ -171,3 +173,4 @@ if which broot &>/dev/null; then
 fi
 
 export GPG_TTY=$(tty)
+
