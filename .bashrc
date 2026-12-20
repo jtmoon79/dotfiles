@@ -3066,6 +3066,66 @@ PROMPT_COMMAND=\
 # `__BASHRC_PROMPT_LAST_EXIT` must be used exclusively by `__bashrc_prompt_last_exit_code_update`
 declare -i __BASHRC_PROMPT_LAST_EXIT=0
 
+# ========
+# programs
+# ========
+
+function bash_prompt_enable_zoxide () {
+    if bash_installed zoxide >/dev/null 2>&1 && [[ -z "${__BASH_ZOXIDE_LOADED-}" ]]; then
+        # BUG: zoxide forcefully prepends `__zoxide_hook` into the `PROMPT_COMMAND`
+        #      which then overwrites the last error code `$?`. Then the custom
+        #      `PROMPT_COMMAND` defined in `.bashrc` then never sees the actual last
+        #      error code.
+        eval "$(zoxide init bash)"
+        __BASH_ZOXIDE_LOADED=1
+    else
+        echo "WARNING: zoxide not found" >&2
+        return 1
+    fi
+}
+
+function bash_prompt_enable_hstr () {
+    if bash_installed hstr >/dev/null 2>&1 && [[ -z "${__BASH_HSTR_LOADED-}" ]]; then
+        export HSTR_CONFIG=hicolor # get more colors
+        shopt -s histappend # append new history items to .bash_history
+        if [[ "${HSTR_TIOCSTI-}" = '' ]]; then
+            export PROMPT_COMMAND="\
+{\
+  declare -i __ret_prompt_hstr_val=\$?; \
+  function __ret_prompt_hstr() { return \$__ret_prompt_hstr_val; }; \
+  history -a; \
+  history -n; \
+  __ret_prompt_hstr; \
+  ${PROMPT_COMMAND} \
+}"
+        fi
+        function hstr_notiocsti {
+            { READLINE_LINE="$( { </dev/tty hstr ${READLINE_LINE}; } 2>&1 1>&3 3>&- )"; } 3>&1;
+            READLINE_POINT=${#READLINE_LINE}
+        }
+        if [[ $- =~ .*i.* ]]; then
+            bind -x '"\C-r": "hstr_notiocsti"'
+        fi
+        export HSTR_TIOCSTI=n
+        __BASH_HSTR_LOADED=1
+        echo "${PS4}enabled hstr"
+    fi
+}
+
+function bash_prompt_enable_flyline () {
+    if __flyline_lib=$(
+        set -euo pipefail
+        find ~/.local -xdev \( -type f -or -type l \) -name 'libflyline*.so*' \
+        | sort \
+        | head -n1
+    ); then
+        echo "${PS4}enable -f ${__flyline_lib} flyline"
+        enable -f "${__flyline_lib}" flyline
+    else
+        echo "WARNING: failed to find libflyline.so" >&2
+    fi
+}
+
 # =======
 # aliases
 # =======

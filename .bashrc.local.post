@@ -89,12 +89,6 @@
 #
 #      $ bash_color_force=true
 #
-# a few utility functions defined in `dotfiles/.bashrc`:
-#
-#   line_count
-#   ordinal
-#   character
-#
 
 # mount point '/' is very likely not a remote filesystem
 bash_prompt_git_info_mountpoint_array_add "/"
@@ -112,50 +106,9 @@ bash_paths_add \
 
 bash_path_prepend /opt/homebrew/bin
 
-# XXX: do not eval `zoxide init bash` here. zoxide
-#      forcefully prepends `__zoxide_hook` into the `PROMPT_COMMAND`
-#      which then overwrites the last error code `$?`. Then the custom
-#      `PROMPT_COMMAND` defined in `.bashrc` then never sees the actual last
-#      error code.
-#if which zoxide >/dev/null 2>&1 && [[ -z "${__BASH_ZOXIDE_LOADED-}" ]]; then
-#    bash_eval zoxide init bash
-#    __BASH_ZOXIDE_LOADED=1
-#fi
-
-if which hstr >/dev/null 2>&1 && [[ -z "${__BASH_HSTR_LOADED-}" ]]; then
-    #
-    # HSTR configuration
-    #
-    export HSTR_CONFIG=hicolor # get more colors
-    shopt -s histappend        # append new history items to .bash_history
-    if [[ "${HSTR_TIOCSTI-}" = '' ]]; then
-        # save the prior return code in `__ret_prompt_hstr_val`
-        # synchronize the history file after each command
-        # so that hstr can see commands from other terminal sessions
-        # then "replay" the return code
-        # then execute remaining PROMPT_COMMAND, which will itself save the return code
-        export PROMPT_COMMAND="\
-{\
-  declare -i __ret_prompt_hstr_val=\$?; \
-  function __ret_prompt_hstr() { return \$__ret_prompt_hstr_val; }; \
-  history -a; \
-  history -n; \
-  __ret_prompt_hstr; \
-  ${PROMPT_COMMAND} \
-}"
-    fi
-    function hstr_notiocsti {
-        { READLINE_LINE="$( { </dev/tty hstr ${READLINE_LINE}; } 2>&1 1>&3 3>&- )"; } 3>&1;
-        READLINE_POINT=${#READLINE_LINE}
-    }
-    # if this is interactive shell
-    # then bind hstr to Ctrl-r (for Vi mode check doc)
-    if [[ $- =~ .*i.* ]]; then
-        bind -x '"\C-r": "hstr_notiocsti"'
-    fi
-    export HSTR_TIOCSTI=n
-    __BASH_HSTR_LOADED=1
-fi
+# bash_prompt_enable_zoxide
+# bash_prompt_enable_hstr
+# bash_prompt_enable_flyline
 
 # ls colors; make dirs brighter
 export LS_COLORS="${LS_COLORS-}:di=93"
@@ -173,4 +126,3 @@ if which broot &>/dev/null; then
 fi
 
 export GPG_TTY=$(tty)
-
