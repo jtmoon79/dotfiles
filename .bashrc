@@ -937,6 +937,127 @@ function env_sorted () {
 # shellcheck disable=SC2034
 __bashrc_env_0_original=$(NO_COLOR=1 env_sorted)
 
+function __bash_tac_reverse () {
+    # helper to function `bash_tac`
+
+    # Bash variables cannot contain NUL bytes
+    # so keep them between fragments.
+    declare LC_ALL=C
+    declare -a fragments
+    declare -a nul_after
+    declare -a record_ends
+    declare fragment
+    declare chunk
+    declare -i count=0
+    declare -i count=0
+    declare -i records=0
+    declare -i i start end status
+
+    while :; do
+        chunk=
+        if IFS= read -r -d '' chunk; then
+            status=0
+        else
+            status=1
+        fi
+
+        while [[ ${chunk} == *$'\n'* ]]; do
+            fragment=${chunk%%$'\n'*}
+            chunk=${chunk#*$'\n'}
+            fragments[${count}]=${fragment}$'\n'
+            nul_after[${count}]=0
+            count=$((count + 1))
+            record_ends[${records}]=${count}
+            records=$((records + 1))
+        done
+
+        if [[ ${status} -eq 0 ]]; then
+            fragments[${count}]=${chunk}
+            nul_after[${count}]=1
+            count=$((count + 1))
+        else
+            if [[ -n ${chunk} ]]; then
+                fragments[${count}]=${chunk}
+                nul_after[${count}]=0
+                count=$((count + 1))
+            fi
+            break
+        fi
+    done
+
+    if [[ ${count} -gt 0 ]] && { [[ ${records} -eq 0 ]] || [[ ${count} -gt ${record_ends[$((records - 1))]} ]]; }; then
+        record_ends[${records}]=${count}
+        records=$((records + 1))
+    fi
+
+    while [[ ${records} -gt 0 ]]; do
+        records=$((records - 1))
+        end=${record_ends[${records}]}
+        start=0
+        if [[ ${records} -gt 0 ]]; then
+            start=${record_ends[$((records - 1))]}
+        fi
+        for ((i = start; i < end; i++)); do
+            if [[ ${nul_after[${i}]} -eq 1 ]]; then
+                printf '%s\0' "${fragments[${i}]}" || return 1
+            else
+                printf '%s' "${fragments[${i}]}" || return 1
+            fi
+        done
+    done
+}
+
+function __bash_tac_stream () {
+    # helper to function `bash_tac`
+
+    # Bash read uses the same status for EOF and errors; capture diagnostics.
+    (
+        set +x
+        exec 3>&1
+        declare error
+        declare -i status=0
+        error=$(__bash_tac_reverse 2>&1 1>&3) || status=$?
+        if [[ -n ${error} ]]; then
+            printf '%s\n' "${error}" >&2
+            return 1
+        fi
+
+        return ${status}
+    )
+}
+
+function bash_tac () {
+    # implement GNU `tac` in Bash.
+    # Some distributions do not have `tac` readily available
+    # so implement it here.
+
+    # Reverse newline-delimited records independently for each input.
+    declare input
+    declare -i status=0
+    if [[ ${#} -eq 0 ]]; then
+        set -- -
+    fi
+    for input in "${@}"; do
+        if [[ ${input} == '-' ]]; then
+            if [[ -d /dev/stdin ]]; then
+                printf 'bash_tac: standard input: Is a directory\n' >&2
+                status=1
+            elif [[ -f /dev/stdin ]]; then
+                # GNU tac reads a seekable standard input from the beginning.
+                __bash_tac_stream < /dev/stdin || status=1
+            else
+                __bash_tac_stream || status=1
+            fi
+        elif [[ -d ${input} ]]; then
+            printf 'bash_tac: %s: Is a directory\n' "${input}" >&2
+            status=1
+        else
+            __bash_tac_stream < "${input}" || status=1
+        fi
+    done
+    return ${status}
+}
+
 function var_is_array () {
     # each arg is the name of a variable, return 0 if all args are type array,
     # else return 1
@@ -1924,10 +2045,6 @@ function __bash_prompt_table_shift_from () {
     #
     [[ ${#} -eq 1 ]] || return 1
 
-    if ! bash_installed tac; then
-        return 1
-    fi
-
     declare -ir at=${1}
     declare -ir len=${#bash_prompt_table_variables_array[@]}
     # special case of zero size array
@@ -1942,7 +2059,7 @@ function __bash_prompt_table_shift_from () {
     for i in $(
         for _arg in ${!bash_prompt_table_variables_array[*]}; do
             echo "${_arg}"
-        done | command -p tac
+        done | bash_tac
     ); do
         if [[ ${j} -eq -1 ]]; then  # set $j on first iteration
             j=$((${i} + 1))
