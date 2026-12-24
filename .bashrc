@@ -953,7 +953,7 @@ function __bash_tac_reverse () {
     declare -i records=0
     declare -i i start end status
 
-    while :; do
+    while true; do
         chunk=
         if IFS= read -r -d '' chunk; then
             status=0
@@ -1018,7 +1018,7 @@ function __bash_tac_stream () {
         declare -i status=0
         error=$(__bash_tac_reverse 2>&1 1>&3) || status=$?
         if [[ -n ${error} ]]; then
-            printf '%s\n' "${error}" >&2
+            echo "${error}" >&2
             return 1
         fi
 
@@ -1040,7 +1040,7 @@ function bash_tac () {
     for input in "${@}"; do
         if [[ ${input} == '-' ]]; then
             if [[ -d /dev/stdin ]]; then
-                printf 'bash_tac: standard input: Is a directory\n' >&2
+                echo "ERROR: bash_tac: standard input: Is a directory" >&2
                 status=1
             elif [[ -f /dev/stdin ]]; then
                 # GNU tac reads a seekable standard input from the beginning.
@@ -1049,12 +1049,13 @@ function bash_tac () {
                 __bash_tac_stream || status=1
             fi
         elif [[ -d ${input} ]]; then
-            printf 'bash_tac: %s: Is a directory\n' "${input}" >&2
+            echo "ERROR: bash_tac: ${input}: Is a directory" >&2
             status=1
         else
             __bash_tac_stream < "${input}" || status=1
         fi
     done
+
     return ${status}
 }
 
@@ -3786,11 +3787,14 @@ function __bashrc_download_from_to () {
     shift
     declare -r path=${1}
     shift
-    if bash_installed curl; then
+    # BUG: sometimes `curl` is at `/usr/local/bin/curl`
+    #      which `command -p curl` will not find.
+    if bash_installed curl && command -p curl --version &>/dev/null; then
         (set -x; command -p curl "${@}" --output "${path}" "${url}")
-    elif bash_installed wget; then
+    elif bash_installed wget && command -p wget --version &>/dev/null; then
         (set -x; command -p wget "${@}" -O "${path}" "${url}")
     else
+        echo "ERROR: No suitable downloader found (curl or wget)" >&2
         return 1
     fi
     # TODO: add check that if a prior file existed, this update was necessary.
