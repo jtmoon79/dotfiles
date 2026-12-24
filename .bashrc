@@ -3780,23 +3780,39 @@ function bash_prompt_table_variable_add_Internet_IPv4_Name () {
 
 function __bashrc_download_from_to () {
     # download from URL $1 to path $2, extraneous arguments are passed
-    # to the available downloader
+    # to curl or wget; the python3 fallback accepts no extra arguments
     [[ ${#} -ge 2 ]] || return 1
 
     declare -r url=${1}
     shift
     declare -r path=${1}
     shift
-    # BUG: sometimes `curl` is at `/usr/local/bin/curl`
-    #      which `command -p curl` will not find.
-    if bash_installed curl && command -p curl --version &>/dev/null; then
-        (set -x; command -p curl "${@}" --output "${path}" "${url}")
-    elif bash_installed wget && command -p wget --version &>/dev/null; then
-        (set -x; command -p wget "${@}" -O "${path}" "${url}")
-    else
-        echo "ERROR: No suitable downloader found (curl or wget)" >&2
-        return 1
-    fi
+
+    case "$(__bashrc_downloader_used)" in
+        curl)
+            (set -x; command -p curl "${@}" --output "${path}" "${url}")
+            ;;
+        wget)
+            (set -x; command -p wget "${@}" -O "${path}" "${url}")
+            ;;
+        python3)
+            if [[ ${#} -ne 0 ]]; then
+                echo 'ERROR: python3 downloader does not support extra arguments' >&2
+                return 1
+            fi
+            (
+                set -x
+                command python3 -c '
+import sys
+from urllib.request import urlretrieve
+urlretrieve(sys.argv[1], sys.argv[2])' "${url}" "${path}"
+            )
+            ;;
+        *)
+            echo "ERROR: No suitable downloader found (curl, wget, or python3)" >&2
+            return 1
+            ;;
+    esac
     # TODO: add check that if a prior file existed, this update was necessary.
     #       would require
     #       1. downloading to a temporary directory
@@ -3812,10 +3828,12 @@ function __bashrc_download_from_to () {
 function __bashrc_downloader_used () {
     [[ ${#} -eq 0 ]] || return 1
 
-    if bash_installed curl; then
+    if bash_installed curl && command -p -v curl &>/dev/null && (command -p curl --version) &>/dev/null; then
         echo 'curl'
-    elif bash_installed wget; then
+    elif bash_installed wget && command -p -v wget &>/dev/null && (command -p wget --version) &>/dev/null; then
         echo 'wget'
+    elif command -v python3 &>/dev/null && (command python3 --version) &>/dev/null; then
+        echo 'python3'
     else
         return 1
     fi
@@ -3824,13 +3842,11 @@ function __bashrc_downloader_used () {
 function __bashrc_downloader_used_example_argument () {
     [[ ${#} -eq 0 ]] || return 1
 
-    if bash_installed curl; then
-        echo '--insecure'
-    elif bash_installed wget; then
-        echo '--no-check-certificate'
-    else
-        return 1
-    fi
+    case "$(__bashrc_downloader_used)" in
+        curl) echo '--insecure' ;;
+        wget) echo '--no-check-certificate' ;;
+        *) return 1 ;;
+    esac
 }
 
 function __bash_update_dotbash_profile () {
@@ -4116,7 +4132,13 @@ ${b}Special Features of this .bashrc:${boff}
 
 	Update dot files by calling ${b}bash_update_dots${boff}. This updates all dotfiles
 	in the current directory.
-	Parameters like '$(__bashrc_downloader_used_example_argument)' will be passed to the downloader $(__bashrc_downloader_used).
+	$(if __bashrc_downloader_used_example_argument > /dev/null; then
+        printf "Parameters like '%s' will be passed to the downloader %s." "$(__bashrc_downloader_used_example_argument)" "$(__bashrc_downloader_used)"
+    elif [[ $(__bashrc_downloader_used) == python3 ]]; then
+        printf 'The python3 downloader does not support extra arguments.'
+    else
+        printf 'No suitable downloader found.'
+    fi)
 
 	Force your preferred multiplexer by setting ${b}force_multiplexer${boff} to 'tmux' or 'screen' in file ~/.bash_profile.local (requires new bash login)
 	Can override ${b}__bashrc_prompt_extras${boff} in ${b}.bashrc.local.post${boff}.
